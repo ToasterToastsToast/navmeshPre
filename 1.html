@@ -1,0 +1,470 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+
+<head>
+    <meta charset="UTF-8">
+    <title>Voronoi NavMesh A* 寻路演示</title>
+    <style>
+        :root {
+            --color-background-primary: #ffffff;
+            --color-background-secondary: #f0f2f5;
+            --color-border-secondary: #d1d5db;
+            --color-border-tertiary: #e5e7eb;
+            --color-text-primary: #111827;
+            --color-text-secondary: #4b5563;
+            --border-radius-md: 6px;
+            --border-radius-lg: 8px;
+            --font-sans: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+        }
+
+        body {
+            background-color: var(--color-background-secondary);
+            display: flex;
+            justify-content: center;
+            padding: 20px;
+            margin: 0;
+        }
+
+        #app {
+            font-family: var(--font-sans);
+            padding: 20px;
+            background: white;
+            border-radius: 12px;
+            box-shadow: 0 4px 20px rgba(0, 0, 0, 0.08);
+            max-width: 900px;
+            width: 100%;
+        }
+
+        h2 {
+            margin-top: 0;
+            color: #333;
+            text-align: center;
+        }
+
+        canvas {
+            display: block;
+            border-radius: var(--border-radius-lg);
+            border: 1px solid var(--color-border-tertiary);
+            width: 100%;
+            box-shadow: inset 0 2px 4px rgba(0, 0, 0, 0.05);
+        }
+
+        .controls {
+            display: flex;
+            gap: 12px;
+            align-items: center;
+            flex-wrap: wrap;
+            margin-top: 15px;
+            font-size: 14px;
+            color: var(--color-text-secondary);
+        }
+
+        button {
+            font-size: 14px;
+            padding: 8px 16px;
+            border-radius: var(--border-radius-md);
+            border: 1px solid var(--color-border-secondary);
+            background: var(--color-background-primary);
+            color: var(--color-text-primary);
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.2s ease;
+        }
+
+        button:hover {
+            background: #f3f4f6;
+            border-color: #9ca3af;
+        }
+
+        button:active {
+            transform: scale(0.97);
+        }
+
+        .legend {
+            display: flex;
+            gap: 16px;
+            flex-wrap: wrap;
+            background: #f8f9fa;
+            padding: 10px 15px;
+            border-radius: 8px;
+            border: 1px solid #eee;
+        }
+
+        .leg {
+            display: flex;
+            align-items: center;
+            gap: 6px;
+            font-size: 13px;
+            color: var(--color-text-secondary);
+            font-weight: 500;
+        }
+
+        .dot {
+            width: 12px;
+            height: 12px;
+            border-radius: 3px;
+            flex-shrink: 0;
+            border: 1px solid rgba(0, 0, 0, 0.1);
+        }
+
+        #status {
+            font-size: 14px;
+            font-weight: bold;
+            color: #2563eb;
+            min-width: 200px;
+            margin-left: auto;
+        }
+    </style>
+</head>
+
+<body>
+
+    <div id="app">
+        <h2>Voronoi NavMesh 导航网格演示</h2>
+        <canvas id="c" height="500"></canvas>
+        <div class="controls">
+            <button onclick="init()">🔄 重新生成天然地形</button>
+            <button onclick="runAstar()">▶ 开始 A* 寻路</button>
+            <button onclick="resetPath()">↺ 重置路径</button>
+            <span id="status">点击 "开始 A* 寻路" 演示算法</span>
+        </div>
+        <div class="controls">
+            <div class="legend">
+                <div class="leg">
+                    <div class="dot" style="background:#e8f5e9"></div>可行走区域
+                </div>
+                <div class="leg">
+                    <div class="dot" style="background:#90a4ae"></div>墙壁 / 障碍物
+                </div>
+                <div class="leg">
+                    <div class="dot" style="background:#fff176"></div>A* 评估区域 (Open/Closed)
+                </div>
+                <div class="leg">
+                    <div class="dot" style="background:#42a5f5"></div>最终路径
+                </div>
+                <div class="leg">
+                    <div class="dot" style="background:#ef5350; border-radius: 50%;"></div>起点 / 终点
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        const canvas = document.getElementById('c');
+        const ctx = canvas.getContext('2d');
+        let W, H, cells = [], graph = {}, walls = new Set(), path = [], explored = [], animFrame = 0;
+        const START_CELL = 0, END_CELL_IDX = () => cells.length - 1;
+
+        function resize() {
+            const r = canvas.getBoundingClientRect();
+            W = canvas.width = r.width * devicePixelRatio;
+            H = canvas.height = 500 * devicePixelRatio;
+            canvas.style.height = '500px';
+            ctx.scale(devicePixelRatio, devicePixelRatio);
+        }
+
+        // 基于泰森多边形 (Voronoi) 的地图生成
+        function init() {
+            resize();
+            W /= devicePixelRatio; H /= devicePixelRatio;
+            path = []; explored = []; animFrame = 0;
+            document.getElementById('status').textContent = '地图已生成。请点击 "开始 A* 寻路"。';
+
+            // 随机生成 Voronoi 种子点
+            const N = 28 + Math.floor(Math.random() * 12);
+            const seeds = [];
+            // 强制将起点种子放在左上角，终点种子放在右下角
+            seeds.push({ x: 60 + Math.random() * 60, y: 60 + Math.random() * 60 });
+            for (let i = 1; i < N - 1; i++) seeds.push({ x: 30 + Math.random() * (W - 60), y: 30 + Math.random() * (H - 60) });
+            seeds.push({ x: W - 120 + Math.random() * 60, y: H - 120 + Math.random() * 60 });
+
+            // 通过像素采样构建 Voronoi 细胞 (经过 2 次 Lloyd 松弛，使多边形更均匀饱满)
+            cells = computeVoronoi(seeds, W, H, 2);
+
+            // 标记大约 30% 的区域为墙壁，但绝不包含起点和终点
+            walls = new Set();
+            for (let i = 1; i < cells.length - 1; i++) {
+                if (Math.random() < 0.30) walls.add(i);
+            }
+            walls.delete(0); walls.delete(cells.length - 1);
+
+            buildGraph();
+            draw([], []);
+        }
+
+        function computeVoronoi(seeds, W, H, relaxIter) {
+            for (let iter = 0; iter < relaxIter; iter++) {
+                const counts = seeds.map(() => ({ sx: 0, sy: 0, n: 0 }));
+                for (let px = 0; px < W; px += 2) for (let py = 0; py < H; py += 2) {
+                    const ci = nearest(seeds, px, py);
+                    counts[ci].sx += px; counts[ci].sy += py; counts[ci].n++;
+                }
+                seeds = seeds.map((s, i) => counts[i].n > 0 ? { x: counts[i].sx / counts[i].n, y: counts[i].sy / counts[i].n } : s);
+            }
+
+            const regionPts = seeds.map(() => []);
+            const step = 3;
+            for (let px = 0; px < W; px += step) for (let py = 0; py < H; py += step) {
+                const ci = nearest(seeds, px, py);
+                let border = false;
+                if (px > 0 && nearest(seeds, px - step, py) !== ci) border = true;
+                if (py > 0 && nearest(seeds, px, py - step) !== ci) border = true;
+                if (!border) { regionPts[ci].push([px, py]); }
+                regionPts[ci].push([px, py]);
+            }
+            [[0, 0], [W, 0], [0, H], [W, H]].forEach(([px, py]) => regionPts[nearest(seeds, px, py)].push([px, py]));
+
+            return seeds.map((s, i) => {
+                const pts = regionPts[i];
+                const hull = convexHull(pts); // 提取凸包
+                return { cx: s.x, cy: s.y, points: hull };
+            });
+        }
+
+        function nearest(seeds, px, py) {
+            let best = 0, bd = 1e18;
+            for (let i = 0; i < seeds.length; i++) {
+                const d = (seeds[i].x - px) ** 2 + (seeds[i].y - py) ** 2;
+                if (d < bd) { bd = d; best = i; }
+            }
+            return best;
+        }
+
+        // 凸包算法
+        function convexHull(pts) {
+            if (pts.length < 3) return pts;
+            pts = pts.map(p => Array.isArray(p) ? p : p);
+            pts.sort((a, b) => a[0] - b[0] || a[1] - b[1]);
+            const unique = [];
+            pts.forEach(p => { if (!unique.length || unique[unique.length - 1][0] !== p[0] || unique[unique.length - 1][1] !== p[1]) unique.push(p); });
+            if (unique.length < 2) return unique;
+            const lower = [], upper = [];
+            for (const p of unique) {
+                while (lower.length >= 2 && cross(lower[lower.length - 2], lower[lower.length - 1], p) <= 0) lower.pop();
+                lower.push(p);
+            }
+            for (let i = unique.length - 1; i >= 0; i--) {
+                const p = unique[i];
+                while (upper.length >= 2 && cross(upper[upper.length - 2], upper[upper.length - 1], p) <= 0) upper.pop();
+                upper.push(p);
+            }
+            upper.pop(); lower.pop();
+            return [...lower, ...upper];
+        }
+
+        function cross(O, A, B) { return (A[0] - O[0]) * (B[1] - O[1]) - (A[1] - O[1]) * (B[0] - O[0]); }
+
+        // 构建图结构
+        function buildGraph() {
+            graph = {};
+            for (let i = 0; i < cells.length; i++) graph[i] = [];
+
+            for (let i = 0; i < cells.length; i++) {
+                for (let j = i + 1; j < cells.length; j++) {
+                    if (cellsAdjacent(i, j)) {
+                        graph[i].push(j);
+                        graph[j].push(i);
+                    }
+                }
+            }
+        }
+
+        // 判定细胞是否相邻 (中心点距离与半径之和判断)
+        function cellsAdjacent(i, j) {
+            const ci = cells[i], cj = cells[j];
+            const dx = ci.cx - cj.cx, dy = ci.cy - cj.cy;
+            const dist = Math.sqrt(dx * dx + dy * dy);
+            const ri = avgRadius(ci), rj = avgRadius(cj);
+            return dist < (ri + rj) * 1.05;
+        }
+
+        function avgRadius(cell) {
+            if (!cell.points.length) return 0;
+            return cell.points.reduce((s, p) => s + Math.sqrt((p[0] - cell.cx) ** 2 + (p[1] - cell.cy) ** 2), 0) / cell.points.length;
+        }
+
+        function heuristic(i, j) {
+            const a = cells[i], b = cells[j];
+            return Math.sqrt((a.cx - b.cx) ** 2 + (a.cy - b.cy) ** 2);
+        }
+
+        // 核心 A* 寻路算法
+        function runAstar() {
+            if (!cells.length) return;
+            path = []; explored = [];
+            const start = 0, goal = cells.length - 1;
+            document.getElementById('status').textContent = '正在计算 A* 寻路...';
+
+            const open = new MinHeap();
+            const gScore = {}, fScore = {}, parent = {};
+            for (let i = 0; i < cells.length; i++) { gScore[i] = Infinity; fScore[i] = Infinity; }
+            gScore[start] = 0; fScore[start] = heuristic(start, goal);
+            open.push({ i: start, f: fScore[start] });
+            const closed = new Set();
+            const steps = [];
+
+            while (!open.empty()) {
+                const { i: cur } = open.pop();
+                if (closed.has(cur)) continue;
+                closed.add(cur);
+                steps.push({ cur, open: [...open.data.map(d => d.i)], closed: [...closed] });
+
+                if (cur === goal) {
+                    let c = goal; const p = [];
+                    while (c !== undefined) { p.unshift(c); c = parent[c]; }
+                    path = p; break;
+                }
+
+                for (const nb of graph[cur]) {
+                    if (walls.has(nb) || closed.has(nb)) continue;
+                    const tg = gScore[cur] + heuristic(cur, nb);
+                    if (tg < gScore[nb]) {
+                        parent[nb] = cur;
+                        gScore[nb] = tg;
+                        fScore[nb] = tg + heuristic(nb, goal);
+                        open.push({ i: nb, f: fScore[nb] });
+                    }
+                }
+            }
+
+            if (!path.length) {
+                document.getElementById('status').textContent = '未找到可行路径！迷宫被封死了，请重新生成。';
+                draw([], []);
+                return;
+            }
+
+            animFrame = 0;
+            animSteps(steps, path);
+        }
+
+        // 动画执行步进
+        function animSteps(steps, finalPath) {
+            let frame = 0;
+            const total = steps.length;
+            function tick() {
+                if (frame <= total) {
+                    const exploredSoFar = steps.slice(0, frame).map(s => s.cur);
+                    const showPath = frame === total ? finalPath : [];
+                    draw(exploredSoFar, showPath);
+                    document.getElementById('status').textContent = `正在探索多边形节点... 第 ${frame}/${total} 步`;
+                    frame++;
+                    setTimeout(tick, 30); // 稍微放慢速度便于观察
+                } else {
+                    draw(steps.map(s => s.cur), finalPath);
+                    document.getElementById('status').textContent = `寻路完成！共途径 ${finalPath.length} 个多边形，探索了 ${steps.length} 个节点。`;
+                }
+            }
+            tick();
+        }
+
+        function resetPath() { path = []; explored = []; draw([], []); document.getElementById('status').textContent = '路径已重置。'; }
+
+        // 绘制主函数
+        function draw(exploredCells, pathCells) {
+            const isDark = window.matchMedia('(prefers-color-scheme: dark)').matches;
+            ctx.clearRect(0, 0, W, H);
+
+            ctx.fillStyle = isDark ? '#1a1a18' : '#e5e7eb'; // 整体底色
+            ctx.fillRect(0, 0, W, H);
+
+            const exploredSet = new Set(exploredCells);
+            const pathSet = new Set(pathCells);
+
+            cells.forEach((cell, i) => {
+                if (!cell.points.length) return;
+                ctx.beginPath();
+                ctx.moveTo(cell.points[0][0], cell.points[0][1]);
+                for (let k = 1; k < cell.points.length; k++) ctx.lineTo(cell.points[k][0], cell.points[k][1]);
+                ctx.closePath();
+
+                let fill;
+                if (walls.has(i)) fill = isDark ? '#37474f' : '#64748b'; // 墙壁颜色
+                else if (pathSet.has(i)) fill = isDark ? '#1565c0' : '#90caf9';
+                else if (exploredSet.has(i)) fill = isDark ? '#f57f17' : '#fff176';
+                else fill = isDark ? '#1b3a2e' : '#ffffff'; // 空白区域颜色
+
+                ctx.fillStyle = fill;
+                ctx.fill();
+                ctx.strokeStyle = isDark ? 'rgba(200,200,180,0.15)' : 'rgba(100,116,139,0.3)'; // 边框线
+                ctx.lineWidth = 1;
+                ctx.stroke();
+
+                if (walls.has(i)) {
+                    ctx.fillStyle = isDark ? 'rgba(0,0,0,0.25)' : 'rgba(0,0,0,0.05)';
+                    ctx.fill();
+                }
+            });
+
+            // 绘制最终路径连线
+            if (pathCells.length > 1) {
+                ctx.beginPath();
+                ctx.moveTo(cells[pathCells[0]].cx, cells[pathCells[0]].cy);
+                for (let k = 1; k < pathCells.length; k++) ctx.lineTo(cells[pathCells[k]].cx, cells[pathCells[k]].cy);
+                ctx.strokeStyle = isDark ? '#42a5f5' : '#ef4444'; // 路径线红/蓝
+                ctx.lineWidth = 4;
+                ctx.lineJoin = 'round';
+                ctx.stroke();
+
+                // 路径节点小圆点
+                pathCells.forEach(i => {
+                    ctx.beginPath();
+                    ctx.arc(cells[i].cx, cells[i].cy, 4, 0, Math.PI * 2);
+                    ctx.fillStyle = isDark ? '#42a5f5' : '#b91c1c';
+                    ctx.fill();
+                });
+            }
+
+            // 绘制起点和终点标记
+            drawMarker(cells[0].cx, cells[0].cy, '起', '#10b981');
+            drawMarker(cells[cells.length - 1].cx, cells[cells.length - 1].cy, '终', '#f43f5e');
+
+            // 如果没有在寻路，画出暗淡的连通图结构辅助讲解
+            if (!exploredCells.length && !pathCells.length) {
+                for (let i = 0; i < cells.length; i++) {
+                    if (walls.has(i)) continue;
+                    for (const j of graph[i]) {
+                        if (j > i && !walls.has(j)) {
+                            ctx.beginPath();
+                            ctx.moveTo(cells[i].cx, cells[i].cy);
+                            ctx.lineTo(cells[j].cx, cells[j].cy);
+                            ctx.strokeStyle = isDark ? 'rgba(180,200,180,0.1)' : 'rgba(0,0,0,0.06)';
+                            ctx.lineWidth = 0.8;
+                            ctx.stroke();
+                        }
+                    }
+                }
+            }
+        }
+
+        function drawMarker(x, y, label, color) {
+            ctx.beginPath();
+            ctx.arc(x, y, 14, 0, Math.PI * 2);
+            ctx.fillStyle = color;
+            ctx.fill();
+            ctx.strokeStyle = '#fff';
+            ctx.lineWidth = 2;
+            ctx.stroke();
+            ctx.fillStyle = '#fff';
+            ctx.font = 'bold 13px sans-serif';
+            ctx.textAlign = 'center';
+            ctx.textBaseline = 'middle';
+            ctx.fillText(label, x, y);
+        }
+
+        // 最小堆 (用于 A* 开放列表，极大地优化性能)
+        class MinHeap {
+            constructor() { this.data = []; }
+            push(v) { this.data.push(v); this._up(this.data.length - 1); }
+            pop() { const top = this.data[0]; const last = this.data.pop(); if (this.data.length) { this.data[0] = last; this._down(0); } return top; }
+            empty() { return this.data.length === 0; }
+            _up(i) { while (i > 0) { const p = (i - 1) >> 1; if (this.data[p].f > this.data[i].f) { [this.data[p], this.data[i]] = [this.data[i], this.data[p]]; i = p; } else break; } }
+            _down(i) { const n = this.data.length; while (true) { let s = i, l = 2 * i + 1, r = 2 * i + 2; if (l < n && this.data[l].f < this.data[s].f) s = l; if (r < n && this.data[r].f < this.data[s].f) s = r; if (s === i) break;[this.data[s], this.data[i]] = [this.data[i], this.data[s]]; i = s; } }
+        }
+
+        window.addEventListener('resize', () => { if (cells.length) { resize(); draw([], []); } });
+        init();
+    </script>
+
+</body>
+
+</html>

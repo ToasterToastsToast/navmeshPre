@@ -1,0 +1,395 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>NavMesh 与 Funnel 算法寻路演示</title>
+    <style>
+        :root {
+            --bg-color: #f0f2f5;
+            --slide-bg: #ffffff;
+            --text-main: #1f2937;
+            --text-muted: #4b5563;
+            --primary: #3b82f6;
+            --primary-hover: #2563eb;
+            --code-bg: #f8fafc;
+        }
+
+        body {
+            margin: 0;
+            padding: 0;
+            background-color: var(--bg-color);
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            height: 100vh;
+            overflow: hidden;
+        }
+
+        .presentation-container {
+            width: 95%;
+            max-width: 1100px;
+            height: 85vh;
+            background: var(--slide-bg);
+            border-radius: 12px;
+            box-shadow: 0 10px 25px rgba(0,0,0,0.1);
+            display: flex;
+            flex-direction: column;
+            position: relative;
+        }
+
+        .slide {
+            display: none;
+            flex: 1;
+            padding: 40px 60px;
+            animation: fadeIn 0.4s ease-in-out;
+            overflow-y: auto;
+        }
+
+        .slide.active {
+            display: flex;
+            flex-direction: column;
+        }
+
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(10px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+
+        h1 {
+            color: var(--primary);
+            border-bottom: 2px solid #e5e7eb;
+            padding-bottom: 15px;
+            margin-top: 0;
+        }
+
+        h2 {
+            color: var(--text-main);
+            margin-top: 30px;
+        }
+
+        h3 {
+            color: var(--text-main);
+            margin-bottom: 10px;
+        }
+
+        ul {
+            color: var(--text-muted);
+            font-size: 1.15rem;
+            line-height: 1.8;
+        }
+
+        li {
+            margin-bottom: 12px;
+        }
+
+        iframe {
+            width: 100%;
+            height: 100%;
+            border: none;
+            border-radius: 8px;
+            min-height: 550px;
+            box-shadow: inset 0 2px 4px rgba(0, 0, 0, 0.05);
+        }
+
+        .controls {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 20px 40px;
+            background: #f9fafb;
+            border-top: 1px solid #e5e7eb;
+            border-radius: 0 0 12px 12px;
+        }
+
+        button {
+            background-color: var(--primary);
+            color: white;
+            border: none;
+            padding: 10px 24px;
+            font-size: 1rem;
+            border-radius: 6px;
+            cursor: pointer;
+            font-weight: 600;
+            transition: background 0.2s;
+        }
+
+        button:hover {
+            background-color: var(--primary-hover);
+        }
+
+        button:disabled {
+            background-color: #9ca3af;
+            cursor: not-allowed;
+        }
+
+        .progress {
+            color: var(--text-muted);
+            font-weight: 500;
+        }
+
+        .highlight {
+            color: #ef4444;
+            font-weight: bold;
+        }
+
+        .layout-two-col {
+            display: flex;
+            gap: 30px;
+            margin-top: 20px;
+            flex: 1;
+        }
+
+        .col {
+            flex: 1;
+            display: flex;
+            flex-direction: column;
+        }
+
+        pre {
+            background-color: var(--code-bg);
+            padding: 20px;
+            border-radius: 8px;
+            border: 1px solid #e2e8f0;
+            font-family: 'Courier New', Courier, monospace;
+            font-size: 0.95rem;
+            line-height: 1.5;
+            color: #334155;
+            overflow-x: auto;
+            flex: 1;
+            margin: 0;
+        }
+
+        .math-box {
+            background: #f0fdfa;
+            border-left: 4px solid #0d9488;
+            padding: 15px;
+            border-radius: 0 8px 8px 0;
+            margin-bottom: 20px;
+        }
+    </style>
+</head>
+<body>
+
+    <div class="presentation-container">
+        
+        <div class="slide active">
+            <h1>寻路算法的挑战：当空间变大</h1>
+            <ul>
+                <li>传统的网格（Grid）寻路在简单的环境中表现良好。</li>
+                <li>但是，当游戏世界或虚拟<strong>空间变得巨大且复杂</strong>时，网格数量会呈指数级增长。</li>
+                <li>传统的 <strong>A* 算法</strong>在遍历海量网格时，会<strong>消耗极长的时间</strong>和计算资源。</li>
+                <li>我们需要一种更高效的环境抽象方式。</li>
+            </ul>
+        </div>
+
+        <div class="slide">
+            <h1>解决方案：NavMesh (导航网格)</h1>
+            <ul>
+                <li>源自 <strong>1986年的机器人学研究</strong>。</li>
+                <li>核心几何原理：<span style="color:var(--primary); font-weight:bold;">凸多边形内部的任意两点，永远可以直接走直线到达。</span></li>
+                <li><strong>什么是 NavMesh？</strong>
+                    <ul>
+                        <li>使用一系列相连的凸多边形，来描绘地图中所有允许通过（可行走）的区域集合。</li>
+                        <li>多边形之间通过共享的边（Portal/传送门）相互连接。</li>
+                    </ul>
+                </li>
+            </ul>
+        </div>
+
+        <div class="slide">
+            <h1>NavMesh 上的寻路规则</h1>
+            <ul>
+                <li><strong>规则 1：目标就在眼前</strong>
+                    <ul>
+                        <li>如果目标点 (Target) 和智能体 (Agent) 位于<strong>同一个多边形</strong>内。</li>
+                        <li>动作：直接走直线前往目标！</li>
+                    </ul>
+                </li>
+                <li><strong>规则 2：跨越多边形的旅行</strong>
+                    <ul>
+                        <li>如果目标点不在同一个多边形内。</li>
+                        <li>多边形之间的连接关系构成了一个<strong>图结构 (Graph)</strong>。</li>
+                        <li>使用 <strong>A* 算法</strong>在这个图上进行搜索，确定需要穿过哪些多边形才能到达目标所在的多边形。</li>
+                        <li>确定多边形路径后，再结合规则1进行移动。</li>
+                    </ul>
+                </li>
+            </ul>
+        </div>
+
+        <div class="slide">
+            <h1>A* 在 NavMesh 上的实现逻辑</h1>
+            <div class="layout-two-col">
+                <div class="col">
+                    <div class="math-box">
+                        <strong>核心估价函数：</strong> f(n) = g(n) + h(n)<br><br>
+                        • <strong>g(n):</strong> 从起点多边形走到当前多边形的实际距离（通常用中心点连线近似）。<br>
+                        • <strong>h(n):</strong> 从当前多边形中心到目标所在多边形中心的直线距离。
+                    </div>
+                    <h3>核心区别</h3>
+                    <ul>
+                        <li>在网格地图中，节点是方块。</li>
+                        <li>在 NavMesh 中，<strong>节点是凸多边形</strong>，相连的<strong>边是多边形之间共享的线段 (Portal)</strong>。</li>
+                        <li>A* 算出的结果不是具体的坐标点，而是一个<strong>多边形序列 (Polygon Path)</strong>。</li>
+                    </ul>
+                </div>
+                <div class="col" style="flex: 1.2;">
+<pre><code>function AStarNavMesh(startPos, targetPos, mesh):
+  StartNode = mesh.findPolygon(startPos)
+  TargetNode = mesh.findPolygon(targetPos)
+  OpenList = PriorityQueue()
+  
+  StartNode.g = 0
+  StartNode.f = distance(StartNode, TargetNode)
+  OpenList.push(StartNode)
+  
+  while not OpenList.isEmpty():
+    curr = OpenList.popLowestF()
+    if curr == TargetNode:
+      return ReconstructPath(curr) // 返回多边形序列
+        
+    for Neighbor in curr.getAdjacentPolygons():
+      tentative_g = curr.g + distance(curr, Neighbor)
+      if tentative_g < Neighbor.g:
+        Neighbor.parent = curr
+        Neighbor.g = tentative_g
+        Neighbor.f = tentative_g + distance(Neighbor, TargetNode)
+        OpenList.push(Neighbor)
+</code></pre>
+                </div>
+            </div>
+        </div>
+
+        <div class="slide" style="padding: 20px;">
+            <iframe src="1.html"></iframe>
+        </div>
+
+        <div class="slide">
+            <h1>NavMesh 抽象带来的新问题</h1>
+            <ul>
+                <li>NavMesh 是对游戏完整地理环境的一种<strong>高度抽象</strong>。</li>
+                <li>导航的计算过程被极大地简化了（极大地提升了性能）。</li>
+                <li>...但是，最终生成的<strong>路径也因此被简化了</strong>。</li>
+                <li>A* 算法通常只告诉我们“经过哪些多边形的中心点”。</li>
+                <li>导致路径呈现<strong>锯齿状、不自然、不真实</strong>，不是真正的最短直线距离。</li>
+            </ul>
+        </div>
+
+        <div class="slide">
+            <h1>引入 Funnel (漏斗) 算法</h1>
+            <ul>
+                <li>在点 A 和点 B 之间移动需要穿过多个凸多边形。</li>
+                <li>A* 算法指示了沿着这些多边形行进的路径，<strong>但它没有被平滑</strong>。</li>
+                <li><strong>Funnel 算法的目的：</strong>平滑这条生硬的 A* 路径，将其像“拉紧的绳子”一样贴合障碍物边缘，得出真正的最短路径。</li>
+            </ul>
+        </div>
+
+        <div class="slide">
+            <h1>Funnel 算法：核心规则</h1>
+            <ul>
+                <li><strong>初始设置：</strong>从起点 A 开始。创建一个由三点组成的"漏斗"：顶点(Apex)、左传送门端点、右传送门端点。</li>
+                <li><strong>推进漏斗：</strong>根据 A* 给出的下一个多边形传送门，尝试更新漏斗的左右端点。</li>
+                <li><strong>规则 1 (防止变宽)：</strong>如果更新会使漏斗变宽，则<strong>忽略</strong>该更新（因为我们寻求直线，漏斗变宽意味着绕路）。</li>
+                <li><strong>规则 2 (交叉折断)：</strong>如果更新导致漏斗边缘交叉（例如左边跨过右边）。
+                    <ul>
+                        <li>这意味着视线被拐角挡住，<strong>发生了真正的物理转折</strong>！</li>
+                        <li>将 Apex 移动到漏斗被跨过那一侧的最后一个有效点。</li>
+                        <li>将其记录为路径的新拐点，并从这里重新开始构建漏斗。</li>
+                    </ul>
+                </li>
+            </ul>
+        </div>
+
+        <div class="slide">
+            <h1>Funnel 算法的实现细节</h1>
+            <div class="layout-two-col">
+                <div class="col">
+                    <div class="math-box">
+                        <strong>核心数学工具：2D 向量叉积</strong><br><br>
+                        使用 <code>Cross(O, A, B)</code> 判断点 C 相对于射线 AB 的方向。<br>
+                        程序通过判断叉积的正负，来决定漏斗是在“收缩”还是在“变宽”，以及是否发生了“边缘交叉”。
+                    </div>
+                    <h3>代码执行要点</h3>
+                    <ul>
+                        <li>将终点也视为一个宽为 0 的传送门，方便统一计算。</li>
+                        <li>一旦发生<span class="highlight">折断 (Snap)</span>，必须将循环索引回退到该拐点对应的传送门处，防止遗漏路径检查。</li>
+                    </ul>
+                </div>
+                <div class="col" style="flex: 1.2;">
+<pre><code>function Funnel(startPos, targetPos, portals):
+  path = [startPos]
+  apex = startPos
+  left = portals[0].left, right = portals[0].right
+  
+  for i = 1 to portals.length:
+    newL = portals[i].left, newR = portals[i].right
+    
+    // 尝试更新右边界 (右侧收缩)
+    if isLeftOrCollinear(apex, right, newR):
+      // 检查是否越界交叉
+      if apex == right OR isRight(apex, left, newR):
+        right = newR // 正常收缩
+      else:
+        // 越过左边界，发生拐点折断！
+        path.push(left)
+        apex = left; right = apex; i = leftIndex
+        continue
+        
+    // (更新左边界的逻辑与此完全对称，省略...)
+            
+  path.push(targetPos)
+  return path</code></pre>
+                </div>
+            </div>
+        </div>
+
+        <div class="slide" style="padding: 20px;">
+            <iframe src="2.html"></iframe>
+        </div>
+
+        <div class="controls">
+            <button id="prevBtn" onclick="changeSlide(-1)">❮ 上一页</button>
+            <span class="progress" id="slideIndicator">1 / 10</span>
+            <button id="nextBtn" onclick="changeSlide(1)">下一页 ❯</button>
+        </div>
+    </div>
+
+    <script>
+        let currentSlide = 0;
+        const slides = document.querySelectorAll('.slide');
+        const indicator = document.getElementById('slideIndicator');
+        const prevBtn = document.getElementById('prevBtn');
+        const nextBtn = document.getElementById('nextBtn');
+
+        function updateUI() {
+            slides.forEach((slide, index) => {
+                if (index === currentSlide) {
+                    slide.classList.add('active');
+                } else {
+                    slide.classList.remove('active');
+                }
+            });
+
+            indicator.textContent = `${currentSlide + 1} / ${slides.length}`;
+            prevBtn.disabled = currentSlide === 0;
+            nextBtn.disabled = currentSlide === slides.length - 1;
+        }
+
+        function changeSlide(direction) {
+            currentSlide += direction;
+            if (currentSlide < 0) currentSlide = 0;
+            if (currentSlide >= slides.length) currentSlide = slides.length - 1;
+            updateUI();
+        }
+
+        updateUI();
+
+        document.addEventListener('keydown', (e) => {
+            if (e.key === 'ArrowRight' && currentSlide < slides.length - 1) changeSlide(1);
+            if (e.key === 'ArrowLeft' && currentSlide > 0) changeSlide(-1);
+        });
+    </script>
+</body>
+</html>
