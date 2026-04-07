@@ -4,9 +4,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>NavMesh 与 Funnel 算法寻路演示
-        周靖容 AI基础
-    </title>
+    <title>NavMesh 与 Funnel 算法寻路演示</title>
     <style>
         :root {
             --bg-color: #f0f2f5;
@@ -22,7 +20,7 @@
             margin: 0;
             padding: 0;
             background-color: var(--bg-color);
-            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            font-family: 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
             display: flex;
             flex-direction: column;
             align-items: center;
@@ -33,8 +31,8 @@
 
         .presentation-container {
             width: 95%;
-            max-width: 1100px;
-            height: 85vh;
+            max-width: 1300px;
+            height: 88vh;
             background: var(--slide-bg);
             border-radius: 12px;
             box-shadow: 0 10px 25px rgba(0, 0, 0, 0.1);
@@ -46,7 +44,7 @@
         .slide {
             display: none;
             flex: 1;
-            padding: 40px 60px;
+            padding: 50px 70px;
             animation: fadeIn 0.4s ease-in-out;
             overflow-y: auto;
         }
@@ -54,6 +52,40 @@
         .slide.active {
             display: flex;
             flex-direction: column;
+            justify-content: center;
+        }
+
+        /* 标题页专用样式 */
+        .title-slide {
+            text-align: center;
+            background: linear-gradient(135deg, #ffffff 0%, #f8fafc 100%);
+        }
+
+        .title-slide h1 {
+            font-size: 4rem;
+            margin-bottom: 20px;
+            border-bottom: none;
+            color: var(--primary);
+        }
+
+        .title-slide .subtitle {
+            font-size: 1.8rem;
+            color: var(--text-muted);
+            margin-bottom: 50px;
+        }
+
+        .title-slide .author-info {
+            margin-top: 40px;
+            font-size: 1.2rem;
+            color: #9ca3af;
+        }
+
+        .divider {
+            width: 100px;
+            height: 4px;
+            background: var(--primary);
+            margin: 0 auto 30px;
+            border-radius: 2px;
         }
 
         @keyframes fadeIn {
@@ -73,26 +105,25 @@
             border-bottom: 2px solid #e5e7eb;
             padding-bottom: 15px;
             margin-top: 0;
-        }
-
-        h2 {
-            color: var(--text-main);
-            margin-top: 30px;
+            margin-bottom: 30px;
+            font-size: 2.2rem;
         }
 
         h3 {
             color: var(--text-main);
-            margin-bottom: 10px;
+            margin-bottom: 15px;
+            font-size: 1.4rem;
         }
 
         ul {
             color: var(--text-muted);
-            font-size: 1.15rem;
-            line-height: 1.8;
+            font-size: 1.25rem;
+            line-height: 1.9;
+            padding-left: 25px;
         }
 
         li {
-            margin-bottom: 12px;
+            margin-bottom: 16px;
         }
 
         iframe {
@@ -100,7 +131,7 @@
             height: 100%;
             border: none;
             border-radius: 8px;
-            min-height: 550px;
+            min-height: 600px;
             box-shadow: inset 0 2px 4px rgba(0, 0, 0, 0.05);
         }
 
@@ -118,8 +149,8 @@
             background-color: var(--primary);
             color: white;
             border: none;
-            padding: 10px 24px;
-            font-size: 1rem;
+            padding: 12px 28px;
+            font-size: 1.1rem;
             border-radius: 6px;
             cursor: pointer;
             font-weight: 600;
@@ -138,6 +169,7 @@
         .progress {
             color: var(--text-muted);
             font-weight: 500;
+            font-size: 1.1rem;
         }
 
         .highlight {
@@ -147,8 +179,8 @@
 
         .layout-two-col {
             display: flex;
-            gap: 30px;
-            margin-top: 20px;
+            gap: 50px;
+            margin-top: 10px;
             flex: 1;
         }
 
@@ -156,6 +188,7 @@
             flex: 1;
             display: flex;
             flex-direction: column;
+            justify-content: flex-start;
         }
 
         pre {
@@ -163,56 +196,33 @@
             padding: 20px;
             border-radius: 8px;
             border: 1px solid #e2e8f0;
-            font-family: 'Courier New', Courier, monospace;
-            font-size: 0.95rem;
+            font-family: 'Consolas', 'Monaco', 'Courier New', monospace;
+            font-size: 1rem;
             line-height: 1.5;
             color: #334155;
             overflow-x: auto;
             flex: 1;
             margin: 0;
+            box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.1);
         }
 
         .math-box {
             background: #f0fdfa;
-            border-left: 4px solid #0d9488;
-            padding: 15px;
+            border-left: 5px solid #0d9488;
+            padding: 20px;
             border-radius: 0 8px 8px 0;
-            margin-bottom: 20px;
+            margin-bottom: 25px;
+            font-size: 1.15rem;
+            line-height: 1.7;
         }
 
-        /* 标题页专用样式 */
-        .title-slide {
-            justify-content: center;
-            align-items: center;
+        .info-box {
+            background: #f8fafc;
+            border: 2px dashed #cbd5e1;
+            border-radius: 8px;
+            padding: 20px;
+            margin-top: 20px;
             text-align: center;
-            background: linear-gradient(135deg, #ffffff 0%, #f8fafc 100%);
-        }
-
-        .title-slide h1 {
-            font-size: 3rem;
-            border-bottom: none;
-            margin-bottom: 10px;
-            color: var(--primary);
-        }
-
-        .title-slide .subtitle {
-            font-size: 1.5rem;
-            color: var(--text-muted);
-            margin-bottom: 40px;
-        }
-
-        .title-slide .author {
-            font-size: 1.2rem;
-            color: var(--text-main);
-            font-weight: 500;
-        }
-
-        .title-slide .divider {
-            width: 80px;
-            height: 4px;
-            background: var(--primary);
-            margin: 20px auto;
-            border-radius: 2px;
         }
     </style>
 </head>
@@ -220,57 +230,81 @@
 <body>
 
     <div class="presentation-container">
-        <div class="slide active">
-            <div class="title-slide">
-                <h1>NavMesh 与 Funnel 算法</h1>
-                <div class="subtitle">人工智能基础</div>
-                <div class="divider"></div>
-                <div class="author">周靖容</div>
-                <p style="color: var(--text-muted); margin-top: 20px;">2026年4月10日</p>
+
+        <div class="slide active title-slide">
+            <h1>NavMesh 与 Funnel 算法</h1>
+            <div class="divider"></div>
+            <div class="subtitle">人工智能基础</div>
+            <div class="author-info">
+                周靖容
+                2026/4/10
             </div>
         </div>
+
         <div class="slide">
             <h1>寻路算法的挑战：当空间变大</h1>
-            <ul>
-                <li>传统的网格（Grid）寻路在简单的环境中表现良好。</li>
-                <li>但是，当游戏世界或虚拟<strong>空间变得巨大且复杂</strong>时，网格数量会呈指数级增长。</li>
-                <li>传统的 <strong>A* 算法</strong>在遍历海量网格时，会<strong>消耗极长的时间</strong>和计算资源。</li>
-                <li>我们需要一种更高效的环境抽象方式。</li>
-            </ul>
+            <div class="layout-two-col">
+                <div class="col">
+                    <h3>传统网格 (Grid) 的困境</h3>
+                    <ul>
+                        <li>网格寻路在小规模环境中表现良好。</li>
+                        <li>它将世界强行划分为一个个大小相等的正方形。</li>
+                        <li><strong>致命缺陷：</strong>没有区分“大空地”和“走廊”，只要面积大，网格数量就多。</li>
+                    </ul>
+                </div>
+                <div class="col">
+                    <h3>性能与内存的考验</h3>
+                    <ul>
+                        <li>空间复杂时，网格数量呈指数级增长。</li>
+                        <li><strong>A* 算法</strong>遍历海量网格会消耗极长的 CPU 计算时间。</li>
+                        <li>大型开放世界游戏需要一种<strong>更高效的环境抽象方式</strong>。</li>
+                    </ul>
+                </div>
+            </div>
         </div>
 
         <div class="slide">
             <h1>解决方案：NavMesh (导航网格)</h1>
-            <ul>
-                <li>源自 <strong>1986年的机器人学研究</strong>。</li>
-                <li>核心几何原理：<span style="color:var(--primary); font-weight:bold;">凸多边形内部的任意两点，永远可以直接走直线到达。</span></li>
-                <li><strong>什么是 NavMesh？</strong>
+            <div class="layout-two-col">
+                <div class="col">
+                    <h3>什么是 NavMesh？</h3>
                     <ul>
-                        <li>使用一系列相连的凸多边形，来描绘地图中所有允许通过（可行走）的区域集合。</li>
-                        <li>多边形之间通过共享的边（Portal/传送门）相互连接。</li>
+                        <li>源自 <strong>1986 年机器人学研究</strong>。</li>
+                        <li>使用一系列<strong>相连的凸多边形</strong>，精准描绘地图中允许通过的区域集合。</li>
+                        <li>多边形之间通过共享边（<strong>Portal/传送门</strong>）互相连接。</li>
                     </ul>
-                </li>
-            </ul>
+                </div>
+                <div class="col">
+                    <h3>核心：必须是“凸”多边形</h3>
+                    <ul>
+                        <li>凸多边形内部的任意两点连线，必定完全位于多边形内部。</li>
+                        <li>只要 AI 和目标在同一个凸多边形内，<strong>可以直接走直线</strong>。</li>
+                        <li>这让复杂的碰撞计算被极大地简化。</li>
+                    </ul>
+                </div>
+            </div>
         </div>
 
         <div class="slide">
             <h1>NavMesh 上的寻路规则</h1>
-            <ul>
-                <li><strong>规则 1：目标就在眼前</strong>
+            <div class="layout-two-col">
+                <div class="col">
+                    <h3>规则 1：目标就在眼前</h3>
                     <ul>
-                        <li>如果目标点 (Target) 和智能体 (Agent) 位于<strong>同一个多边形</strong>内。</li>
-                        <li>动作：直接走直线前往目标！</li>
+                        <li><strong>条件：</strong>目标点和智能体位于<strong>同一个多边形</strong>内。</li>
+                        <li><strong>动作：</strong>直接无脑走直线前往目标。</li>
+                        <li>计算开销几乎为零，非常高效。</li>
                     </ul>
-                </li>
-                <li><strong>规则 2：跨越多边形的旅行</strong>
+                </div>
+                <div class="col">
+                    <h3>规则 2：跨区域宏观旅行</h3>
                     <ul>
-                        <li>如果目标点不在同一个多边形内。</li>
-                        <li>多边形之间的连接关系构成了一个<strong>图结构 (Graph)</strong>。</li>
-                        <li>使用 <strong>A* 算法</strong>在这个图上进行搜索，确定需要穿过哪些多边形才能到达目标所在的多边形。</li>
-                        <li>确定多边形路径后，再结合规则1进行移动。</li>
+                        <li><strong>条件：</strong>目标点在其他多边形内。</li>
+                        <li><strong>机制：</strong>多边形及其传送门构成了一个<strong>图结构 (Graph)</strong>。</li>
+                        <li><strong>动作：</strong>在“多边形图”上使用 A* 搜索，节点数量从数以万计锐减到几十个。</li>
                     </ul>
-                </li>
-            </ul>
+                </div>
+            </div>
         </div>
 
         <div class="slide">
@@ -279,14 +313,13 @@
                 <div class="col">
                     <div class="math-box">
                         <strong>核心估价函数：</strong> f(n) = g(n) + h(n)<br><br>
-                        • <strong>g(n):</strong> 从起点多边形走到当前多边形的实际距离（通常用中心点连线近似）。<br>
-                        • <strong>h(n):</strong> 从当前多边形中心到目标所在多边形中心的直线距离。
+                        • <strong>g(n):</strong> 从起点走到当前多边形的实际距离。<br>
+                        • <strong>h(n):</strong> 到目标的直线距离。
                     </div>
-                    <h3>核心区别</h3>
+                    <h3>节点维度的降维打击</h3>
                     <ul>
-                        <li>在网格地图中，节点是方块。</li>
-                        <li>在 NavMesh 中，<strong>节点是凸多边形</strong>，相连的<strong>边是多边形之间共享的线段 (Portal)</strong>。</li>
-                        <li>A* 算出的结果不是具体的坐标点，而是一个<strong>多边形序列 (Polygon Path)</strong>。</li>
+                        <li>在 NavMesh 中，<strong>节点是庞大的凸多边形</strong>。</li>
+                        <li>A* 结果是一个<strong>多边形通行序列 (Polygon Path)</strong>，而非具体点阵。</li>
                     </ul>
                 </div>
                 <div class="col" style="flex: 1.2;">
@@ -303,57 +336,81 @@
     curr = OpenList.popLowestF()
     if curr == TargetNode:
       return ReconstructPath(curr) // 返回多边形序列
-        
-    for Neighbor in curr.getAdjacentPolygons():
-      tentative_g = curr.g + distance(curr, Neighbor)
-      if tentative_g < Neighbor.g:
-        Neighbor.parent = curr
-        Neighbor.g = tentative_g
-        Neighbor.f = tentative_g + distance(Neighbor, TargetNode)
-        OpenList.push(Neighbor)
 </code></pre>
                 </div>
             </div>
         </div>
 
-        <div class="slide" style="padding: 20px;">
+        <div class="slide" style="padding: 10px;">
             <iframe src="1.html"></iframe>
         </div>
 
         <div class="slide">
             <h1>NavMesh 抽象带来的新问题</h1>
-            <ul>
-                <li>NavMesh 是对游戏完整地理环境的一种<strong>高度抽象</strong>。</li>
-                <li>导航的计算过程被极大地简化了（极大地提升了性能）。</li>
-                <li>...但是，最终生成的<strong>路径也因此被简化了</strong>。</li>
-                <li>A* 算法通常只告诉我们“经过哪些多边形的中心点”。</li>
-                <li>导致路径呈现<strong>锯齿状、不自然、不真实</strong>，不是真正的最短直线距离。</li>
-            </ul>
+            <div class="layout-two-col">
+                <div class="col">
+                    <h3>从精细到抽象的代价</h3>
+                    <ul>
+                        <li>NavMesh 是对环境的一种<strong>高度抽象</strong>。</li>
+                        <li>计算过程简化了，但生成的<strong>路径也因此被过度简化</strong>。</li>
+                        <li>A* 只负责告诉经过哪些多边形，不负责具体每一步迈在哪里。</li>
+                    </ul>
+                </div>
+                <div class="col">
+                    <h3>“中心点连线”的后果</h3>
+                    <ul>
+                        <li>直接硬连多边形中心点会导致<strong>锯齿状 (Zig-zag)</strong> 路径。</li>
+                        <li><strong>表现糟糕：</strong>AI 轨迹显得机械，无法贴合实际地形走捷径。</li>
+                    </ul>
+                    <div class="info-box">
+                        <div style="color: #ef4444; font-weight: bold; font-size: 1.3rem;">
+                            急需引入路径平滑 (Path Smoothing) 技术！
+                        </div>
+                    </div>
+                </div>
+            </div>
         </div>
 
         <div class="slide">
             <h1>引入 Funnel (漏斗) 算法</h1>
-            <ul>
-                <li>在点 A 和点 B 之间移动需要穿过多个凸多边形。</li>
-                <li>A* 算法指示了沿着这些多边形行进的路径，<strong>但它没有被平滑</strong>。</li>
-                <li><strong>Funnel 算法的目的：</strong>平滑这条生硬的 A* 路径，将其像“拉紧的绳子”一样贴合障碍物边缘，得出真正的最短路径。</li>
-            </ul>
+            <div class="layout-two-col">
+                <div class="col">
+                    <h3>让路径回归真实物理</h3>
+                    <ul>
+                        <li>Funnel 算法目的是平滑逻辑路线，剔除多余拐角，得出真正的最短路径。</li>
+                    </ul>
+                </div>
+                <div class="col">
+                    <h3>核心隐喻：拉绳算法</h3>
+                    <ul>
+                        <li>想象起点和终点之间拉了一根有弹性的绳子。</li>
+                        <li>绳子穿过门框（传送门），用力<strong>拉紧</strong>，绳子会自动贴合边缘。</li>
+                        <li>这就是最短的折线路径。</li>
+                    </ul>
+                </div>
+            </div>
         </div>
 
         <div class="slide">
-            <h1>Funnel 算法：核心规则</h1>
-            <ul>
-                <li><strong>初始设置：</strong>从起点 A 开始。创建一个由三点组成的"漏斗"：顶点(Apex)、左传送门端点、右传送门端点。</li>
-                <li><strong>推进漏斗：</strong>根据 A* 给出的下一个多边形传送门，尝试更新漏斗的左右端点。</li>
-                <li><strong>规则 1 (防止变宽)：</strong>如果更新会使漏斗变宽，则<strong>忽略</strong>该更新（因为我们寻求直线，漏斗变宽意味着绕路）。</li>
-                <li><strong>规则 2 (交叉折断)：</strong>如果更新导致漏斗边缘交叉（例如左边跨过右边）。
+            <h1>Funnel 算法：核心推进规则</h1>
+            <div class="layout-two-col">
+                <div class="col">
+                    <h3>漏斗的构成与收缩</h3>
                     <ul>
-                        <li>这意味着视线被拐角挡住，<strong>发生了真正的物理转折</strong>！</li>
-                        <li>将 Apex 移动到漏斗被跨过那一侧的最后一个有效点。</li>
-                        <li>将其记录为路径的新拐点，并从这里重新开始构建漏斗。</li>
+                        <li><strong>初始：</strong>创建一个由顶点(Apex)、左/右端点组成的"漏斗"。</li>
+                        <li><strong>推进：</strong>尝试更新左右边缘。</li>
+                        <li><strong>规则 1：</strong>如果新端点让漏斗变宽，则<strong>忽略</strong>。</li>
                     </ul>
-                </li>
-            </ul>
+                </div>
+                <div class="col">
+                    <h3>处理视线遮挡</h3>
+                    <ul>
+                        <li><strong>规则 2 (交叉折断)：</strong>如果边缘发生交叉（如左边越过右边）。</li>
+                        <li>这意味着发生了<strong>物理转折</strong>！</li>
+                        <li>记录拐点，并重新构建漏斗。</li>
+                    </ul>
+                </div>
+            </div>
         </div>
 
         <div class="slide">
@@ -361,14 +418,13 @@
             <div class="layout-two-col">
                 <div class="col">
                     <div class="math-box">
-                        <strong>核心数学工具：2D 向量叉积</strong><br><br>
-                        使用 <code>Cross(O, A, B)</code> 判断点 C 相对于射线 AB 的方向。<br>
-                        程序通过判断叉积的正负，来决定漏斗是在“收缩”还是在“变宽”，以及是否发生了“边缘交叉”。
+                        <strong>核心：2D 向量叉积 (Cross Product)</strong><br><br>
+                        通过判断叉积的正负，精确判断漏斗是在收缩还是发生了边缘交叉。
                     </div>
-                    <h3>代码执行要点</h3>
+                    <h3>执行要点</h3>
                     <ul>
-                        <li>将终点也视为一个宽为 0 的传送门，方便统一计算。</li>
-                        <li>一旦发生<span class="highlight">折断 (Snap)</span>，必须将循环索引回退到该拐点对应的传送门处，防止遗漏路径检查。</li>
+                        <li>终点也视为一个宽为 0 的点传送门。</li>
+                        <li>一旦发生折断，循环索引必须回退到该拐点重新扫描。</li>
                     </ul>
                 </div>
                 <div class="col" style="flex: 1.2;">
@@ -378,34 +434,20 @@
   left = portals[0].left, right = portals[0].right
   
   for i = 1 to portals.length:
-    newL = portals[i].left, newR = portals[i].right
-    
-    // 尝试更新右边界 (右侧收缩)
-    if isLeftOrCollinear(apex, right, newR):
-      // 检查是否越界交叉
-      if apex == right OR isRight(apex, left, newR):
-        right = newR // 正常收缩
-      else:
-        // 越过左边界，发生拐点折断！
-        path.push(left)
-        apex = left; right = apex; i = leftIndex
-        continue
-        
-    // (更新左边界的逻辑与此完全对称，省略...)
-            
-  path.push(targetPos)
-  return path</code></pre>
+    // 逻辑：不断收缩左右视锥
+    // 越界则 path.push(newApex)
+</code></pre>
                 </div>
             </div>
         </div>
 
-        <div class="slide" style="padding: 20px;">
+        <div class="slide" style="padding: 10px;">
             <iframe src="2.html"></iframe>
         </div>
 
         <div class="controls">
             <button id="prevBtn" onclick="changeSlide(-1)">❮ 上一页</button>
-            <span class="progress" id="slideIndicator">1 / 10</span>
+            <span class="progress" id="slideIndicator">1 / 11</span>
             <button id="nextBtn" onclick="changeSlide(1)">下一页 ❯</button>
         </div>
     </div>
